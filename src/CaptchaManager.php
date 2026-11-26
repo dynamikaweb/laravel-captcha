@@ -23,7 +23,7 @@ use InvalidArgumentException;
  */
 class CaptchaManager
 {
-    /** @var array<string, class-string<Driver>> */
+    /** @var array<string, string> nome => classe que implementa Driver */
     protected array $drivers = [
         'turnstile' => Turnstile::class,
         'hcaptcha' => HCaptcha::class,

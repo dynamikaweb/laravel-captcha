@@ -3,6 +3,7 @@
 namespace DynamikaSolucoesWeb\LaravelCaptcha\Concerns;
 
 use DynamikaSolucoesWeb\LaravelCaptcha\Facades\Captcha;
+use Illuminate\Http\Request;
 use Illuminate\Validation\Validator;
 
 /**
@@ -14,10 +15,13 @@ trait ValidatesCaptcha
 {
     public function after(): array
     {
+        /** @var Request $request Esta trait é feita para FormRequests, que estendem Illuminate\Http\Request. */
+        $request = $this;
+
         return [
-            function (Validator $validator) {
+            function (Validator $validator) use ($request) {
                 if ($this->shouldValidateCaptcha()) {
-                    Captcha::validate($this, $validator);
+                    Captcha::validate($request, $validator);
                 }
             },
         ];
