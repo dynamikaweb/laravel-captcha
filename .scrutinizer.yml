@@ -8,6 +8,10 @@ build:
                 override: true
             tests:
                 override:
+                    - command: vendor/bin/phpunit --coverage-clover=coverage.xml
+                      coverage:
+                          file: coverage.xml
+                          format: php-clover
                     - php-scrutinizer-run
 
 filter:

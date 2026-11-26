@@ -9,9 +9,6 @@ use DynamikaSolucoesWeb\LaravelCaptcha\Drivers\RecaptchaV3;
 use DynamikaSolucoesWeb\LaravelCaptcha\Drivers\Turnstile;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
@@ -103,22 +100,22 @@ class CaptchaManager
 
     public function language(): string
     {
-        return $this->config('language') ?: str_replace('_', '-', $this->app->getLocale());
+        return $this->configString('language') ?: str_replace('_', '-', $this->app->getLocale());
     }
 
     public function minScore(): float
     {
-        return (float) $this->config('min_score', 0.5);
+        return $this->configFloat('min_score', 0.5);
     }
 
     public function errorField(): string
     {
-        return $this->config('error_field', 'captcha');
+        return $this->configString('error_field', 'captcha');
     }
 
     public function tokenField(): string
     {
-        return $this->config('token_field', 'captcha_token');
+        return $this->configString('token_field', 'captcha_token');
     }
 
     public function scripts(): HtmlString
@@ -134,33 +131,9 @@ class CaptchaManager
     public function verify(?string $token, ?string $ip = null, ?string $provider = null, ?string $secret = null): VerificationResult
     {
         $driver = $this->driver($provider);
-        $secret ??= $this->config('secret_key');
+        $verifier = new Verifier($this->configInt('timeout', 5), $this->minScore());
 
-        try {
-            $response = Http::asForm()
-                ->timeout((int) $this->config('timeout', 5))
-                ->post($driver->verifyUrl(), array_filter(['secret' => $secret, 'response' => (string) $token, 'remoteip' => $ip]));
-
-            $body = $response->json();
-            if ($response->serverError() || ! is_array($body)) {
-                throw new \RuntimeException("HTTP {$response->status()}");
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Captcha (' . ($provider ?? $this->provider()) . ") unavailable: {$e->getMessage()}");
-
-            return VerificationResult::unavailable();
-        }
-
-        $success = ($body['success'] ?? false) === true;
-        $score = $driver->invisible() && isset($body['score']) ? (float) $body['score'] : null;
-
-        return new VerificationResult(
-            success: $success,
-            errorCodes: (array) ($body['error-codes'] ?? []),
-            hostname: $body['hostname'] ?? null,
-            score: $score,
-            lowScore: $success && $driver->invisible() && ($score ?? 0.0) < $this->minScore(),
-        );
+        return $verifier->verify($driver, $provider ?? (string) $this->provider(), $token, $ip, $secret ?? $this->configString('secret_key'));
     }
 
     public function errorFor(Request $request): ?string
@@ -170,14 +143,24 @@ class CaptchaManager
         }
 
         $driver = $this->driver();
-        $token = $request->input($driver->responseField()) ?: $request->input($this->tokenField());
+        $token = $this->tokenFrom($request, $driver);
 
-        if (! is_string($token) || $token === '') {
+        if ($token === null) {
             return __($driver->invisible() ? 'captcha::captcha.missing_invisible' : 'captcha::captcha.missing');
         }
 
-        $result = $this->verify($token, $request->ip());
+        return $this->messageFor($this->verify($token, $request->ip()));
+    }
 
+    protected function tokenFrom(Request $request, Driver $driver): ?string
+    {
+        $token = $request->input($driver->responseField()) ?: $request->input($this->tokenField());
+
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    protected function messageFor(VerificationResult $result): ?string
+    {
         return match (true) {
             $result->passed() => null,
             $result->unavailable => __('captcha::captcha.unavailable'),
@@ -205,20 +188,7 @@ class CaptchaManager
     /** Mensagem para o botão "testar chaves" de uma tela de configurações. */
     public function describe(VerificationResult $result): string
     {
-        $score = fn (float $value) => number_format($value, 1, __('captcha::captcha.decimal_separator'), '');
-
-        return match (true) {
-            $result->passed() => __('captcha::captcha.test.ok', [
-                'host' => $result->hostname ? __('captcha::captcha.test.host', ['host' => $result->hostname]) : '',
-                'score' => $result->score !== null ? __('captcha::captcha.test.score', ['score' => $score($result->score)]) : '',
-            ]),
-            $result->lowScore => __('captcha::captcha.test.low_score', ['score' => $score((float) $result->score), 'min' => $score($this->minScore())]),
-            $result->unavailable => __('captcha::captcha.test.unavailable'),
-            $result->hasError('invalid-input-secret', 'missing-input-secret', 'invalid-secret') => __('captcha::captcha.test.invalid_secret'),
-            $result->hasError('sitekey-secret-mismatch') => __('captcha::captcha.test.mismatch'),
-            $result->hasError('timeout-or-duplicate', 'invalid-or-already-seen-response') => __('captcha::captcha.test.expired'),
-            default => __('captcha::captcha.test.rejected', ['codes' => implode(', ', $result->errorCodes) ?: '-']),
-        };
+        return (new ResultDescriber($this->minScore()))->describe($result);
     }
 
     /** Dados para o navegador usados pelo <x-captcha::tester />. */
@@ -263,22 +233,22 @@ class CaptchaManager
     // Login: captchas visíveis só depois de algumas tentativas erradas do mesmo IP; os invisíveis valem sempre.
     public function requiredForLogin(Request $request): bool
     {
-        return $this->enabled() && ($this->invisible() || RateLimiter::attempts($this->loginKey($request)) >= (int) $this->config('login.max_attempts', 3));
+        return $this->enabled() && ($this->invisible() || $this->loginThrottle()->exceeded($request));
     }
 
     public function recordFailedLogin(Request $request): void
     {
-        RateLimiter::hit($this->loginKey($request), (int) $this->config('login.decay_seconds', 3600));
+        $this->loginThrottle()->hit($request);
     }
 
     public function clearFailedLogins(Request $request): void
     {
-        RateLimiter::clear($this->loginKey($request));
+        $this->loginThrottle()->clear($request);
     }
 
-    protected function loginKey(Request $request): string
+    protected function loginThrottle(): LoginThrottle
     {
-        return 'captcha-login|' . $request->ip();
+        return new LoginThrottle($this->configInt('login.max_attempts', 3), $this->configInt('login.decay_seconds', 3600));
     }
 
     protected function config(string $key, mixed $default = null): mixed
@@ -286,8 +256,25 @@ class CaptchaManager
         return $this->app->make('config')->get("captcha.{$key}", $default);
     }
 
+    protected function configString(string $key, string $default = ''): string
+    {
+        $value = $this->config($key, $default);
+
+        return is_scalar($value) ? (string) $value : $default;
+    }
+
+    protected function configInt(string $key, int $default): int
+    {
+        return (int) $this->configString($key, (string) $default);
+    }
+
+    protected function configFloat(string $key, float $default): float
+    {
+        return (float) $this->configString($key, (string) $default);
+    }
+
     protected function siteKey(): string
     {
-        return (string) $this->config('site_key');
+        return $this->configString('site_key');
     }
 }

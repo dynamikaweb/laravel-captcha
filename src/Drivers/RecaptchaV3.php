@@ -2,35 +2,15 @@
 
 namespace DynamikaSolucoesWeb\LaravelCaptcha\Drivers;
 
-use DynamikaSolucoesWeb\LaravelCaptcha\Contracts\Driver as DriverContract;
-
 /**
  * Google reCAPTCHA v3: sem widget. No envio de um formulário que tenha o campo oculto, um token novo é gerado
  * (os tokens expiram em 2 minutos) e o formulário é reenviado com ele. O servidor confere a nota.
  */
-class RecaptchaV3 implements DriverContract
+class RecaptchaV3 extends RecaptchaV2
 {
     public const ACTION = 'submit';
 
-    public function label(): string
-    {
-        return 'Google reCAPTCHA v3 (invisible)';
-    }
-
-    public function responseField(): string
-    {
-        return 'g-recaptcha-response';
-    }
-
-    public function verifyUrl(): string
-    {
-        return 'https://www.google.com/recaptcha/api/siteverify';
-    }
-
-    public function dashboardUrl(): string
-    {
-        return 'https://www.google.com/recaptcha/admin';
-    }
+    protected string $label = 'Google reCAPTCHA v3 (invisible)';
 
     public function invisible(): bool
     {
@@ -68,12 +48,8 @@ class RecaptchaV3 implements DriverContract
         return '<input type="hidden" name="' . $this->responseField() . '" data-captcha-v3>';
     }
 
-    public function client(string $language): array
+    protected function clientScriptUrl(string $language): string
     {
-        return [
-            'script' => 'https://www.google.com/recaptcha/api.js?hl=' . urlencode($language) . '&render={siteKey}&onload={onload}',
-            'global' => 'grecaptcha',
-            'invisible' => true,
-        ];
+        return 'https://www.google.com/recaptcha/api.js?hl=' . urlencode($language) . '&render={siteKey}&onload={onload}';
     }
 }
