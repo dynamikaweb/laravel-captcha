@@ -1,0 +1,7 @@
+# Arquivos que não vão no pacote instalado pelo Composer.
+/tests export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/phpunit.xml.dist export-ignore
+/package.json export-ignore
+/.scrutinizer.yml export-ignore

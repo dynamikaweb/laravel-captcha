@@ -1,0 +1,12 @@
+{
+    "private": true,
+    "type": "module",
+    "description": "Só para os testes do JavaScript do pacote (resources/js). Não é publicado no npm.",
+    "scripts": {
+        "test": "node --test \"tests/js/*.test.js\""
+    },
+    "devDependencies": {
+        "jsdom": "^26.1.0",
+        "vue": "^3.5.13"
+    }
+}

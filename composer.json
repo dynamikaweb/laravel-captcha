@@ -1,0 +1,65 @@
+{
+    "name": "dynamikasolucoesweb/laravel-captcha",
+    "description": "One captcha API for Laravel: Cloudflare Turnstile, hCaptcha and Google reCAPTCHA v2/v3, switchable at runtime.",
+    "keywords": [
+        "laravel",
+        "captcha",
+        "turnstile",
+        "hcaptcha",
+        "recaptcha",
+        "validation"
+    ],
+    "license": "MIT",
+    "homepage": "https://github.com/dynamikaweb/laravel-captcha",
+    "support": {
+        "issues": "https://github.com/dynamikaweb/laravel-captcha/issues",
+        "source": "https://github.com/dynamikaweb/laravel-captcha"
+    },
+    "type": "library",
+    "authors": [
+        {
+            "name": "Dynamika Soluções Web"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/contracts": "^11.0|^12.0|^13.0",
+        "illuminate/http": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "illuminate/validation": "^11.0|^12.0|^13.0",
+        "illuminate/view": "^11.0|^12.0|^13.0"
+    },
+    "require-dev": {
+        "guzzlehttp/guzzle": "^7.8",
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^11.0|^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "DynamikaSolucoesWeb\\LaravelCaptcha\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "DynamikaSolucoesWeb\\LaravelCaptcha\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "DynamikaSolucoesWeb\\LaravelCaptcha\\CaptchaServiceProvider"
+            ],
+            "aliases": {
+                "Captcha": "DynamikaSolucoesWeb\\LaravelCaptcha\\Facades\\Captcha"
+            }
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
