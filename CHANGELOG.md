@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Refatoração interna sem mudança de API: `Verifier`, `LoginThrottle` e `ResultDescriber` extraídos do `CaptchaManager`; drivers com valores declarados em propriedades.
+- `verify()` passa a capturar só erros de conexão e de resposta inválida (antes capturava qualquer `Throwable`).
+- Correções de docblocks apontadas pelo Scrutinizer.
+
 ## 1.0.0 - não lançada
 
 - Cloudflare Turnstile, hCaptcha, Google reCAPTCHA v2 e v3 na mesma API, com troca em tempo de execução.
